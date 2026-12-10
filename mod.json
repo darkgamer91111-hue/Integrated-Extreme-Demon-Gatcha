@@ -1,0 +1,15 @@
+{
+    "geode": "6.1.0",
+    "gd": {
+        "win": "2.2091",
+        "android": "2.2091",
+        "mac": "2.2091",
+        "ios": "2.2091"
+    },
+    "id": "shad0wglitch.extreme_demon_gacha",
+    "name": "Integrated Extreme Demon Gacha",
+    "version": "v1.0.0",
+    "developer": "shad0wglitch",
+    "description": "Open Extreme Demon card packs, trade duplicates, and join clans directly inside Geometry Dash.",
+    "tags": ["content", "offline"]
+}
