@@ -254,24 +254,241 @@ public:
         outMsg = fmt::format("Trade Complete! Received <cy>{} {}</c>!", finish, card->name);
         return true;
     }
-}            for (size_t i = 0; i < pulled.size(); ++i) {
+               };
+
+class DemonGachaLayer : public CCLayerColor {
+protected:
+    CCLayer* m_contentLayer = nullptr;
+    CCLabelBMFont* m_packStatusLabel = nullptr;
+    CCTextInputNode* m_codeInput = nullptr;
+    CCTextInputNode* m_tradeInput = nullptr;
+    int m_binderPage = 0;
+
+    bool init() override {
+        if (!CCLayerColor::initWithColor({0, 0, 0, 195})) return false;
+
+        this->setKeypadEnabled(true);
+        this->setTouchEnabled(true);
+
+        auto winSize = CCDirector::get()->getWinSize();
+
+        auto bg = CCScale9Sprite::create("GJ_square02.png");
+        bg->setContentSize({530.f, 305.f});
+        bg->setPosition(winSize / 2.f);
+        bg->setID("main-bg"_spr);
+        this->addChild(bg);
+
+        auto headerBar = CCScale9Sprite::create("GJ_square05.png");
+        headerBar->setContentSize({510.f, 34.f});
+        headerBar->setPosition({winSize.width / 2.f, winSize.height / 2.f + 130.f});
+        this->addChild(headerBar);
+
+        auto title = CCLabelBMFont::create("EXTREME DEMON GACHA", "goldFont.fnt");
+        title->setScale(0.78f);
+        title->setPosition(headerBar->getPosition());
+        this->addChild(title);
+
+        auto topMenu = CCMenu::create();
+        topMenu->setPosition({0.f, 0.f});
+        topMenu->setID("top-menu"_spr);
+        this->addChild(topMenu);
+
+        auto closeSpr = CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png");
+        closeSpr->setScale(0.9f);
+        auto closeBtn = CCMenuItemSpriteExtra::create(closeSpr, this, menu_selector(DemonGachaLayer::onClose));
+        closeBtn->setPosition({winSize.width / 2.f - 258.f, winSize.height / 2.f + 144.f});
+        closeBtn->setID("close-btn"_spr);
+        topMenu->addChild(closeBtn);
+
+        struct TabDef { const char* label; const char* id; SEL_MenuHandler cb; const char* tex; };
+        std::vector<TabDef> tabs = {
+            {"Packs",  "tab-packs"_spr,  menu_selector(DemonGachaLayer::onTabPacks),  "GJ_button_01.png"},
+            {"Binder", "tab-binder"_spr, menu_selector(DemonGachaLayer::onTabBinder), "GJ_button_04.png"},
+            {"Trade",  "tab-trade"_spr,  menu_selector(DemonGachaLayer::onTabTrade),  "GJ_button_02.png"},
+            {"Clans",  "tab-clans"_spr,  menu_selector(DemonGachaLayer::onTabClans),  "GJ_button_05.png"},
+            {"Codes",  "tab-codes"_spr,  menu_selector(DemonGachaLayer::onTabCodes),  "GJ_button_03.png"}
+        };
+
+        float tabStartX = winSize.width / 2.f - 196.f;
+        for (size_t i = 0; i < tabs.size(); ++i) {
+            auto spr = ButtonSprite::create(tabs[i].label, 82, true, "bigFont.fnt", tabs[i].tex, 26.f, 0.42f);
+            auto btn = CCMenuItemSpriteExtra::create(spr, this, tabs[i].cb);
+            btn->setPosition({tabStartX + i * 98.f, winSize.height / 2.f + 94.f});
+            btn->setID(tabs[i].id);
+            topMenu->addChild(btn);
+        }
+
+        m_packStatusLabel = CCLabelBMFont::create("", "chatFont.fnt");
+        m_packStatusLabel->setScale(0.78f);
+        m_packStatusLabel->setPosition({winSize.width / 2.f, winSize.height / 2.f - 138.f});
+        this->addChild(m_packStatusLabel);
+
+        m_contentLayer = CCLayer::create();
+        m_contentLayer->setID("content-layer"_spr);
+        this->addChild(m_contentLayer);
+
+        this->schedule(schedule_selector(DemonGachaLayer::updateStatus), 1.0f);
+        this->updateStatus(0.f);
+        this->showPackScreen({});
+
+        return true;
+    }
+
+    CCTextInputNode* createInputBox(CCPoint pos, float width, const char* placeholder) {
+        auto boxBg = CCScale9Sprite::create("square02b_001.png");
+        boxBg->setContentSize({width, 32.f});
+        boxBg->setColor({0, 0, 0});
+        boxBg->setOpacity(150);
+        boxBg->setPosition(pos);
+        m_contentLayer->addChild(boxBg);
+
+        auto input = CCTextInputNode::create(width - 12.f, 28.f, placeholder, "bigFont.fnt");
+        input->setPosition(pos);
+        input->setLabelPlaceholderColor({160, 160, 160});
+        input->setLabelPlaceholderScale(0.45f);
+        input->setMaxLabelScale(0.5f);
+        input->setAllowedChars("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-");
+        m_contentLayer->addChild(input, 5);
+        return input;
+    }
+
+    void updateStatus(float) {
+        int packs = GachaDB::getPacksAvailable();
+        int totalOpened = Mod::get()->getSavedValue<int>("total_packs_opened", 0);
+        int secs = GachaDB::getSecondsUntilNextPack();
+        std::string clan = Mod::get()->getSavedValue<std::string>("joined_clan", "No Clan");
+
+        std::string status = (packs >= 5)
+            ? fmt::format("Packs: {}/5 (MAX)  |  Opened: {}  |  Clan: {}", packs, totalOpened, clan)
+            : fmt::format("Packs: {}/5 (Next: {}m {:02d}s)  |  Opened: {}  |  Clan: {}", packs, secs / 60, secs % 60, totalOpened, clan);
+        m_packStatusLabel->setString(status.c_str());
+    }
+
+    CCNode* createCardNode(const DemonCard& card, const std::string& finish, bool isNew, int count, bool showViewBtn) {
+        auto rStyle = GachaDB::getRarityForRank(card.aredlRank);
+
+        auto container = CCNode::create();
+        container->setContentSize({88.f, 134.f});
+
+        auto cardBg = CCScale9Sprite::create("GJ_square01.png");
+        cardBg->setContentSize({86.f, 132.f});
+        cardBg->setColor(rStyle.color);
+        cardBg->setPosition({44.f, 67.f});
+        container->addChild(cardBg);
+
+        auto innerBg = CCScale9Sprite::create("square02b_001.png");
+        innerBg->setContentSize({76.f, 122.f});
+        innerBg->setColor({28, 22, 18});
+        innerBg->setOpacity(235);
+        innerBg->setPosition({44.f, 67.f});
+        container->addChild(innerBg);
+
+        auto rankLbl = CCLabelBMFont::create(fmt::format("#{}", card.aredlRank).c_str(), "goldFont.fnt");
+        rankLbl->setScale(0.42f);
+        rankLbl->setPosition({44.f, 118.f});
+        container->addChild(rankLbl);
+
+        auto demonIcon = CCSprite::createWithSpriteFrameName("diffIcon_06_btn_001.png");
+        demonIcon->setScale(0.95f);
+        demonIcon->setPosition({44.f, 86.f});
+        container->addChild(demonIcon);
+
+        std::string finText = finish == "Normal" ? rStyle.name : fmt::format("{} {}", finish, rStyle.name);
+        auto rarLbl = CCLabelBMFont::create(finText.c_str(), "bigFont.fnt");
+        rarLbl->setScale(0.24f);
+        rarLbl->limitLabelWidth(70.f, 0.24f, 0.14f);
+        rarLbl->setColor(rStyle.color);
+        rarLbl->setPosition({44.f, 58.f});
+        container->addChild(rarLbl);
+
+        auto nameLbl = CCLabelBMFont::create(card.name.c_str(), "bigFont.fnt");
+        nameLbl->setScale(0.32f);
+        nameLbl->limitLabelWidth(70.f, 0.32f, 0.16f);
+        nameLbl->setPosition({44.f, 44.f});
+        container->addChild(nameLbl);
+
+        auto creatorLbl = CCLabelBMFont::create(fmt::format("by {}", card.creator).c_str(), "chatFont.fnt");
+        creatorLbl->setScale(0.48f);
+        creatorLbl->limitLabelWidth(70.f, 0.48f, 0.24f);
+        creatorLbl->setPosition({44.f, 33.f});
+        container->addChild(creatorLbl);
+
+        if (isNew) {
+            auto newLbl = CCLabelBMFont::create("NEW!", "goldFont.fnt");
+            newLbl->setScale(0.4f);
+            newLbl->setPosition({44.f, 18.f});
+            container->addChild(newLbl);
+        } else if (count > 0 && !showViewBtn) {
+            auto cntLbl = CCLabelBMFont::create(fmt::format("x{}", count).c_str(), "bigFont.fnt");
+            cntLbl->setScale(0.3f);
+            cntLbl->setPosition({44.f, 18.f});
+            container->addChild(cntLbl);
+        }
+
+        if (showViewBtn && count > 0) {
+            auto menu = CCMenu::create();
+            menu->setPosition({0.f, 0.f});
+            container->addChild(menu);
+
+            auto viewSpr = ButtonSprite::create(fmt::format("PLAY ({}x)", count).c_str(), 62, true, "bigFont.fnt", "GJ_button_01.png", 17.f, 0.28f);
+            auto viewBtn = CCMenuItemSpriteExtra::create(viewSpr, this, menu_selector(DemonGachaLayer::onViewLevel));
+            viewBtn->setTag(card.id);
+            viewBtn->setPosition({44.f, 16.f});
+            menu->addChild(viewBtn);
+        }
+
+        return container;
+    }
+
+    void resetContent() {
+        m_contentLayer->removeAllChildren();
+        m_codeInput = nullptr;
+        m_tradeInput = nullptr;
+    }
+
+    void showPackScreen(const std::vector<PulledCard>& pulled) {
+        resetContent();
+        auto winSize = CCDirector::get()->getWinSize();
+
+        auto tray = CCScale9Sprite::create("square02b_001.png");
+        tray->setContentSize({500.f, 158.f});
+        tray->setColor({115, 62, 28});
+        tray->setPosition({winSize.width / 2.f, winSize.height / 2.f - 4.f});
+        m_contentLayer->addChild(tray);
+
+        if (pulled.empty()) {
+            auto prompt = CCLabelBMFont::create("Click OPEN PACK below to pull 5 Extreme Demon cards!", "bigFont.fnt");
+            prompt->setScale(0.4f);
+            prompt->setPosition({winSize.width / 2.f, winSize.height / 2.f + 16.f});
+            m_contentLayer->addChild(prompt);
+
+            auto tiers = CCLabelBMFont::create("#1 God | #2-10 Mythic | #11-25 Leg | #26-50 Epic | #51-250 Rare | #251-750 Unc | #751+ Com", "chatFont.fnt");
+            tiers->setScale(0.55f);
+            tiers->setColor({255, 225, 130});
+            tiers->setPosition({winSize.width / 2.f, winSize.height / 2.f - 4.f});
+            m_contentLayer->addChild(tiers);
+
+            auto tip = CCLabelBMFont::create("(Beat any Demon in-game to earn +1 instant bonus pack & +50 Clan XP!)", "chatFont.fnt");
+            tip->setScale(0.65f);
+            tip->setPosition({winSize.width / 2.f, winSize.height / 2.f - 24.f});
+            m_contentLayer->addChild(tip);
+        } else {
+            float startX = winSize.width / 2.f - 188.f;
+            for (size_t i = 0; i < pulled.size(); ++i) {
                 auto cardNode = createCardNode(pulled[i].card, pulled[i].finish, pulled[i].isNew, 1, false);
                 cardNode->setPosition({startX + i * 94.f - 44.f, winSize.height / 2.f - 71.f});
                 m_contentLayer->addChild(cardNode);
-            }
-        }
-
-        auto menu = CCMenu::create();
-        menu->setPosition({0.f, 0.f});
-        m_contentLayer->addChild(menu);
-
-        auto openSpr = ButtonSprite::create("OPEN PACK (5 CARDS)", 185, true, "bigFont.fnt", "GJ_button_01.png", 32.f, 0.52f);
-        auto openBtn = CCMenuItemSpriteExtra::create(openSpr, this, menu_selector(DemonGachaLayer::onOpenPackClick));
-        openBtn->setPosition({winSize.width / 2.f, winSize.height / 2.f - 106.f});
-        openBtn->setID("open-pack-btn"_spr);
-        menu->addChild(openBtn);
-
-    void showBinderScreen() {
+}
+}
+auto menu = CCMenu::create();
+menu->setPosition({0.f, 0.f});
+m_contentLayer->addChild(menu);
+auto openSpr = ButtonSprite::create("OPEN PACK (5 CARDS)", 185, true, "bigFont.fnt", "GJ_button_01.png", 32.f, 0.52f);
+auto openBtn = CCMenuItemSpriteExtra::create(openSpr, this, menu_selector(DemonGachaLayer::onOpenPackClick));
+openBtn->setPosition({winSize.width / 2.f, winSize.height / 2.f - 106.f});
+openBtn->setID("open-pack-btn"_spr);
+menu->addChild(openBtn);
+}
         resetContent();
         auto winSize = CCDirector::get()->getWinSize();
 
