@@ -12,8 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
+    steps:    actions/checkout@v4
 
       - name: Build Geode Mod
         id: build
