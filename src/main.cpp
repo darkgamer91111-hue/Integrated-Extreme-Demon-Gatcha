@@ -488,6 +488,9 @@ auto openBtn = CCMenuItemSpriteExtra::create(openSpr, this, menu_selector(DemonG
 openBtn->setPosition({winSize.width / 2.f, winSize.height / 2.f - 106.f});
 openBtn->setID("open-pack-btn"_spr);
 menu->addChild(openBtn);
+    void showBinderScreen() {
+        resetContent();
+        auto winSize = CCDirector::get()->getWinSize();
 }
         resetContent();
         auto winSize = CCDirector::get()->getWinSize();
