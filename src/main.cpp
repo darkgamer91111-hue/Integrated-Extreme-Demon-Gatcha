@@ -487,7 +487,10 @@ auto openSpr = ButtonSprite::create("OPEN PACK (5 CARDS)", 185, true, "bigFont.f
 auto openBtn = CCMenuItemSpriteExtra::create(openSpr, this, menu_selector(DemonGachaLayer::onOpenPackClick));
 openBtn->setPosition({winSize.width / 2.f, winSize.height / 2.f - 106.f});
 openBtn->setID("open-pack-btn"_spr);
-menu->addChild(openBtn);
+
+            menu->addChild(openBtn);
+    }
+
     void showBinderScreen() {
         resetContent();
         auto winSize = CCDirector::get()->getWinSize();
