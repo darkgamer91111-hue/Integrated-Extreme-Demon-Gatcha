@@ -12,4 +12,8 @@
     "developer": "shad0wglitch",
     "description": "Open Extreme Demon card packs, trade duplicates, and join clans directly inside Geometry Dash.",
     "tags": ["content", "offline"]
-}
+}    "resources": {
+        "sprites": [
+            "resources/*.png"
+        ]
+    }
