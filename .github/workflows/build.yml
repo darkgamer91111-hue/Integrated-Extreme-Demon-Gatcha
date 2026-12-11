@@ -14,9 +14,10 @@ jobs:
     runs-on: windows-latest
     steps:    actions/checkout@v4
 
-  Name: Build Geode Mod
-      id: build
+      - name: Build Geode Mod
+        id: build
         uses: geode-sdk/build-geode-mod@v2
+
 
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
