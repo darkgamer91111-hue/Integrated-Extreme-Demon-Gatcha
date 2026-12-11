@@ -14,7 +14,7 @@ jobs:
     runs-on: windows-latest
     steps:    actions/checkout@v4
 
-      - name: Build Geode Mod
+  Name: Build Geode Mod
         id: build
         uses: geode-sdk/build-geode-mod@v2
 
